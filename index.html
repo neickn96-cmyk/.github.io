@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>战争雷霆 全科技树加点模拟器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: "微软雅黑", sans-serif; }
+        body {
+            background: #141414;
+            color: #fff;
+            padding: 20px;
+            background-image: linear-gradient(180deg, #1a1a1a 0%, #101010 100%);
+        }
+        /* 标题区域 */
+        .top-bar {
+            margin-bottom: 10px;
+        }
+        .title-area h2 {
+            color: #f0c040;
+            font-size: 22px;
+            text-shadow: 0 0 5px rgba(240,192,64,0.3);
+            margin-bottom: 5px;
+        }
+        .title-area .subtitle {
+            color: #888;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        /* 军种筛选栏（上半部分） */
+        .type-filter-bar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        .type-filter-bar button {
+            background: #2a2a2a;
+            color: #fff;
+            border: 1px solid #444;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size:14px;
+        }
+        .type-filter-bar button.active {
+            background: #4a4a4a;
+            border-color: #ffd700;
+            color: #ffd700;
+        }
+
+        /* 国家筛选栏（下半部分） */
+        .nation-filter-bar {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #333;
+        }
+        .nation-filter-bar button {
+            background: #2a2a2a;
+            color: #fff;
+            border: 1px solid #444;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size:13px;
+        }
+        .nation-filter-bar button.active {
+            background: #4a4a4a;
+            border-color: #ffd700;
+            color: #ffd700;
+        }
+
+        .info {
+            margin: 10px 0 15px;
+            font-size: 16px;
+            color: #ccc;
+        }
+
+        .tech-tree {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+            overflow-x: auto;
+            padding: 20px 0;
+            min-height: 500px;
+        }
+        .tree-line {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+            position: relative;
+        }
+        .vehicle-node {
+            width: 130px;
+            background: linear-gradient(180deg, #2b2b2b 0%, #202020 100%);
+            border: 2px solid #444;
+            border-radius: 6px;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+        .vehicle-node:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+            border-color: #666;
+        }
+        .vehicle-node.unlocked {
+            background: linear-gradient(180deg, #1a4a2a 0%, #103020 100%);
+            border-color: #2d9950;
+        }
+        .vehicle-node.locked {
+            opacity: 0.45;
+            cursor: not-allowed;
+            filter: grayscale(0.6);
+        }
+        .vehicle-node.locked::after {
+            content: "🔒";
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+        }
+        .vehicle-icon {
+            width: 100%; height: 60px;
+            background: #333; border-radius: 4px;
+            margin-bottom: 6px;
+            display: flex; align-items: center; justify-content: center;
+            color: #888; font-size:12px;
+        }
+        .vehicle-name { font-size:12px; color:#ddd; margin-top:4px; }
+        .vehicle-br { font-size:11px; color:#f0c040; margin-top:3px; }
+        .connector { width:2px; height:30px; background:#551a1a; }
+        .connector.unlocked { background:#2d9950; box-shadow:0 0 4px #2d995080; }
+
+        @media (max-width:768px){
+            .tech-tree{ gap:15px; }
+            .vehicle-node{ width:100px; padding:6px; }
+            .vehicle-icon{ height:45px; }
+            .vehicle-name{ font-size:10px; }
+            .title-area h2 { font-size:18px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 标题保持不动 -->
+<div class="top-bar">
+    <div class="title-area">
+        <h2 id="title">战争雷霆 科技树加点模拟器</h2>
+        <div class="subtitle">离线版 · 全国家 · 全品类</div>
+    </div>
+</div>
+
+<!-- 上半部分：军种筛选 -->
+<div class="type-filter-bar">
+    <button class="type-btn active" data-type="陆军">陆军</button>
+    <button class="type-btn" data-type="直升机">直升机</button>
+    <button class="type-btn" data-type="空军">空军</button>
+    <button class="type-btn" data-type="远洋海军">远洋海军</button>
+    <button class="type-btn" data-type="近岸海军">近岸海军</button>
+    <button id="resetBtn">重置当前科技树</button>
+</div>
+
+<!-- 下半部分：国家筛选 -->
+<div class="nation-filter-bar">
+    <button class="nation-btn active" data-nation="美国">美国</button>
+    <button class="nation-btn" data-nation="德国">德国</button>
+    <button class="nation-btn" data-nation="苏联">苏联</button>
+    <button class="nation-btn" data-nation="英国">英国</button>
+    <button class="nation-btn" data-nation="日本">日本</button>
+    <button class="nation-btn" data-nation="中国">中国</button>
+    <button class="nation-btn" data-nation="意大利">意大利</button>
+    <button class="nation-btn" data-nation="法国">法国</button>
+    <button class="nation-btn" data-nation="瑞典">瑞典</button>
+    <button class="nation-btn" data-nation="以色列">以色列</button>
+</div>
+
+<div class="info">已解锁载具：<span id="unlockCount">0</span></div>
+<div class="tech-tree" id="treeBox"></div>
+
+<script>
+const techData = {
+    "美国": {
+        "陆军": [
+            [
+                {id:"M24初始",name:"M24",br:"初始",isStart:true},
+                {id:"M3轻型坦克",name:"M3轻型坦克",br:"2.0",req:["M24初始"]},
+                {id:"M3A1轻型坦克",name:"M3A1轻型坦克",br:"2.0",req:["M3轻型坦克"]},
+                {id:"M5A1",name:"M5A1",br:"2.7",req:["M3A1轻型坦克"]},
+                {id:"M24",name:"M24",br:"3.7",req:["M5A1"]},
+                {id:"M18",name:"M18",br:"5.3",req:["M24"]},
+                {id:"M41A1",name:"M41A1",br:"6.0",req:["M18"]},
+                {id:"M551",name:"M551",br:"8.0",req:["M41A1"]},
+                {id:"XM800T",name:"XM800T",br:"8.3",req:["M551"]},
+                {id:"红鱼",name:"红鱼",br:"9.3",req:["XM800T"]},
+                {id:"M1296",name:"M1296",br:"9.7",req:["红鱼"]},
+                {id:"M1128",name:"M1128",br:"9.7",req:["M1296"]},
+                {id:"M10布克",name:"M10布克",br:"10.7",req:["M1128"]},
+                {id:"HSTVL",name:"HSTVL",br:"12.0",req:["M10布克"]}
+            ],
+            [
+                {id:"M2中型坦克",name:"M2中型坦克",br:"1.3",isStart:true},
+                {id:"M3中型坦克",name:"M3中型坦克",br:"2.7",req:["M2中型坦克"]},
+                {id:"M4",name:"M4",br:"3.7-4.0",req:["M3中型坦克"]},
+                {id:"M4A1(76)W",name:"M4A1(76)W",br:"5.0",req:["M4"]},
+                {id:"M4(76)W",name:"M4(76)W",br:"5.3",req:["M4A1(76)W"]},
+                {id:"M4(T26)/T25",name:"M4(T26)/T25",br:"6.0-6.3",req:["M4(76)W"]},
+                {id:"M26",name:"M26",br:"6.7",req:["M4(T26)/T25"]},
+                {id:"M46",name:"M46",br:"7.0",req:["M26"]},
+                {id:"M47/M48",name:"M47/M48",br:"7.5-7.7",req:["M46"]},
+                {id:"M60",name:"M60",br:"8.0",req:["M47/M48"]},
+                {id:"M60A1",name:"M60A1",br:"8.5-8.7",req:["M60"]},
+                {id:"M60A3TTS",name:"M60A3 TTS",br:"9.0",req:["M60A1"]},
+                {id:"120S",name:"120S",br:"10.3",req:["M60A3TTS"]},
+                {id:"M1A1HC",name:"M1A1HC",br:"12.0",req:["120S"]},
+                {id:"M1A2",name:"M1A2",br:"12.0-12.7",req:["M1A1HC"]},
+                {id:"M1A2SEPv2",name:"M1A2 SEPv2",br:"12.7",req:["M1A2"]}
+            ],
+            [
+                {id:"LVT(A)-1",name:"LVT(A)-1",br:"初始",isStart:true},
+                {id:"M22",name:"M22",br:"1.7",req:["LVT(A)-1"]},
+                {id:"M6A1/T1E1",name:"M6A1/T1E1",br:"4.7-5.0",req:["M22"]},
+                {id:"T1E1/90",name:"T1E1/90",br:"5.7",req:["M6A1/T1E1"]},
+                {id:"T32/T32E1",name:"T32/T32E1",br:"7.5-7.7",req:["T1E1/90"]},
+                {id:"M103",name:"M103",br:"7.7",req:["T32/T32E1"]},
+                {id:"T95E1",name:"T95E1",br:"8.5",req:["M103"]},
+                {id:"XM803/MBT70",name:"XM803/MBT70",br:"9.0-9.3",req:["T95E1"]},
+                {id:"M1",name:"M1",br:"10.7",req:["XM803/MBT70"]},
+                {id:"M1A1/IPM1",name:"M1A1/IPM1",br:"11.3-11.7",req:["M1"]},
+                {id:"M1A2HC",name:"M1A2HC",br:"11.3-11.7",req:["M1A1/IPM1"]},
+                {id:"NASAMS3",name:"NASAMS 3",br:"12.7",req:["M1A2HC"]}
+            ],
+            [
+                {id:"M13",name:"M13",br:"1.3",isStart:true},
+                {id:"M15",name:"M15",br:"1.7",req:["M13"]},
+                {id:"T77E1",name:"T77E1",br:"4.0",req:["M15"]},
+                {id:"M19/M42",name:"M19/M42",br:"4.3",req:["T77E1"]},
+                {id:"石龙子",name:"石龙子",br:"5.7",req:["M19/M42"]},
+                {id:"M163",name:"M163",br:"7.7",req:["石龙子"]},
+                {id:"XM246",name:"XM246",br:"8.7",req:["M163"]},
+                {id:"M247小榭树",name:"M247小榭树",br:"9.0",req:["XM246"]},
+                {id:"LAV-AD",name:"LAV-AD",br:"9.7",req:["M247小榭树"]},
+                {id:"ADATS",name:"ADATS",br:"11.7",req:["LAV-AD"]},
+                {id:"CLVS",name:"CLVS",br:"12.3",req:["ADATS"]}
+            ],
+            [
+                {id:"M2A2",name:"M2A2",br:"1.0",isStart:true},
+                {id:"M8榴弹炮",name:"M8榴弹炮",br:"1.5",req:["M2A2"]},
+                {id:"M3火炮",name:"M3火炮",br:"1.7",req:["M8榴弹炮"]},
+                {id:"M4A3(105)",name:"M4A3(105)",br:"3.3",req:["M3火炮"]},
+                {id:"M10",name:"M10",br:"3.7",req:["M4A3(105)"]},
+                {id:"M44/55",name:"M44/55",br:"4.0",req:["M10"]},
+                {id:"M56",name:"M56",br:"5.3-5.7",req:["M44/55"]},
+                {id:"M109A1",name:"M109A1",br:"6.3",req:["M56"]},
+                {id:"T95",name:"T95",br:"7.3",req:["M109A1"]},
+                {id:"M60A2",name:"M60A2",br:"8.0",req:["T95"]},
+                {id:"M3骑兵战车",name:"M3骑兵战车",br:"8.5",req:["M60A2"]},
+                {id:"M3A3骑兵战车",name:"M3A3骑兵战车",br:"9.7",req:["M3骑兵战车"]},
+                {id:"XM975",name:"XM975",br:"10.0",req:["M3A3骑兵战车"]}
+            ],
+            [
+                {id:"T26E5超潘",name:"T26E5/超潘",br:"6.7-7.0",isStart:false,req:["M26"]},
+                {id:"T34",name:"T34",br:"7.0",req:["T26E5超潘"]},
+                {id:"M46第73坦克营",name:"M46(第73坦克营)",br:"7.0",req:["T34"]},
+                {id:"M728",name:"M728",br:"8.0",req:["M46第73坦克营"]},
+                {id:"T54E2",name:"T54E2",br:"7.7",req:["M728"]},
+                {id:"T54E1",name:"T54E1",br:"8.0",req:["T54E2"]},
+                {id:"M901",name:"M901",br:"9.0",req:["T54E1"]},
+                {id:"XM13",name:"XM13 GM",br:"9.3",req:["M901"]},
+                {id:"M1128狼群号",name:"M1128(狼群号)",br:"9.7",req:["XM13"]},
+                {id:"M1KVT",name:"M1 KVT",br:"10.7",req:["M1128狼群号"]},
+                {id:"M1A1AM",name:"M1A1 AM",br:"12.0",req:["M1KVT"]},
+                {id:"M1A1标枪党",name:"M1A1(标枪党)",br:"12.0",req:["M1A1AM"]},
+                {id:"RDFLT",name:"RDF/LT",br:"12.0",req:["M1A1标枪党"]}
+            ]
+        ],
+        "直升机": [],
+        "空军": [],
+        "远洋海军": [],
+        "近岸海军": []
+    },
+    "英国": {
+        "空军": [
+            [{id:"狂怒",name:"狂怒",br:"初始",isStart:true},
+             {id:"飓风",name:"飓风",br:"2.3-2.7",req:["狂怒"]},
+             {id:"台风MkIA",name:"台风 Mk IA",br:"2.7",req:["飓风"]}],
+            [{id:"斗士MkII",name:"斗士 Mk II",br:"1.7",isStart:true},
+             {id:"喷火早期型",name:"喷火 早期型",br:"2.7",req:["斗士MkII"]},
+             {id:"喷火MkIIB",name:"喷火 Mk IIB",br:"3.7",req:["喷火早期型"]},
+             {id:"喷火MkVB",name:"喷火 Mk VB",br:"3.7-4.0",req:["喷火MkIIB"]}],
+            [{id:"猎手MkI",name:"猎手 Mk I",br:"1.0",isStart:true},
+             {id:"猎手MkII",name:"猎手 Mk II",br:"1.0",req:["猎手MkI"]},
+             {id:"海斗士MkI",name:"海斗士 Mk I",br:"1.0",req:["猎手MkII"]},
+             {id:"海飓风MkIB",name:"海飓风 Mk IB",br:"2.0",req:["海斗士MkI"]},
+             {id:"海飓风MkIC",name:"海飓风 Mk IC",br:"3.3",req:["海飓风MkIB"]},
+             {id:"火把TFMkIV",name:"火把 TF Mk IV",br:"3.7",req:["海飓风MkIC"]}],
+            [{id:"切萨皮克MkI",name:"切萨皮克 Mk I",br:"1.3",isStart:true},
+             {id:"布伦海姆波佛特",name:"布伦海姆/波佛特",br:"1.3",req:["切萨皮克MkI"]},
+             {id:"飓风MkIV",name:"飓风 Mk IV",br:"2.0",req:["布伦海姆波佛特"]},
+             {id:"英俊战士",name:"英俊战士",br:"2.3-3.0",req:["飓风MkIV"]},
+             {id:"暴风MkV",name:"暴风 Mk V",br:"3.3",req:["英俊战士"]}],
+            [{id:"剑鱼MkI",name:"剑鱼 Mk I",br:"1.0",isStart:true},
+             {id:"汉普登MkI",name:"汉普登 Mk I",br:"1.7",req:["剑鱼MkI"]},
+             {id:"桑德兰",name:"桑德兰",br:"2.0-2.3",req:["汉普登MkI"]},
+             {id:"惠灵顿",name:"惠灵顿",br:"2.0-2.7",req:["桑德兰"]},
+             {id:"惠灵顿后期型",name:"惠灵顿 后期型",br:"3.0-3.3",req:["惠灵顿"]}]
+        ],
+        "陆军": [],
+        "直升机": [],
+        "远洋海军": [],
+        "近岸海军": []
+    },
+    "德国": { "陆军": [], "直升机": [], "空军": [], "远洋海军": [], "近岸海军": [] },
+    "苏联": { "陆军": [], "直升机": [], "空军": [], "远洋海军": [], "近岸海军": [] },
+    "日本": { "陆军": [], "直升机": [], "空军": [], "远洋海军": [], "近岸海军": [] },
+    "中国": { "陆军": [], "直升机": [], "空军": [], "远洋海军": [], "近岸海军": [] },
+    "意大利": { "陆军": [], "直升机": [], "空军": [], "远洋海军": [], "近岸海军": [] },
+    "法国": { "陆军": [], "直升机": [], "空军": [], "远洋海军": [], "近岸海军": [] },
+    "瑞典": { "陆军": [], "直升机": [], "空军": [], "远洋海军": [], "近岸海军": [] },
+    "以色列": { "陆军": [], "直升机": [], "空军": [], "远洋海军": [], "近岸海军": [] }
+};
+
+// 状态变量
+let currentNation = "美国";
+let currentType = "陆军";
+let save = JSON.parse(localStorage.getItem("wt_full_save")) || {};
+
+// DOM元素
+const typeBtns = document.querySelectorAll(".type-btn");
+const nationBtns = document.querySelectorAll(".nation-btn");
+const treeBox = document.getElementById("treeBox");
+const unlockCount = document.getElementById("unlockCount");
+const title = document.getElementById("title");
+const resetBtn = document.getElementById("resetBtn");
+
+// 获取当前科技树key
+function getKey(){
+    return currentNation + "_" + currentType;
+}
+
+// 渲染科技树
+function render(){
+    title.innerText = `${currentNation} ${currentType} 科技树`;
+    let data = techData[currentNation][currentType] || [];
+    treeBox.innerHTML = "";
+
+    let treeSave = save[getKey()] || {};
+
+    data.forEach(line=>{
+        let lineEl = document.createElement("div");
+        lineEl.className = "tree-line";
+
+        line.forEach((node,i)=>{
+            let nodeEl = document.createElement("div");
+            nodeEl.className = "vehicle-node";
+            let unlocked = treeSave[node.id];
+            let locked = !node.isStart && !node.req.every(r=>treeSave[r]);
+
+            if(unlocked) nodeEl.classList.add("unlocked");
+            if(locked) nodeEl.classList.add("locked");
+
+            let icon = document.createElement("div");
+            icon.className = "vehicle-icon";
+            icon.innerHTML = `<img src="https://picsum.photos/seed/${node.id}/100/60" style="width:100%;height:100%;object-fit:cover">`;
+
+            let name = document.createElement("div");
+            name.className = "vehicle-name";
+            name.innerText = node.name;
+
+            let br = document.createElement("div");
+            br.className = "vehicle-br";
+            br.innerText = `BR: ${node.br}`;
+
+            nodeEl.append(icon,name,br);
+
+            nodeEl.onclick = ()=>{
+                if(locked) return;
+                if(!save[getKey()]) save[getKey()] = {};
+                if(save[getKey()][node.id]) delete save[getKey()][node.id];
+                else save[getKey()][node.id] = true;
+                localStorage.setItem("wt_full_save",JSON.stringify(save));
+                render();
+            };
+
+            lineEl.appendChild(nodeEl);
+            if(i < line.length-1){
+                let c = document.createElement("div");
+                c.className = "connector";
+                if(treeSave[node.id]) c.classList.add("unlocked");
+                lineEl.appendChild(c);
+            }
+        });
+        treeBox.appendChild(lineEl);
+    });
+
+    unlockCount.innerText = treeSave ? Object.keys(treeSave).length : 0;
+}
+
+// 军种切换事件
+typeBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+        typeBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentType = btn.dataset.type;
+        render();
+    });
+});
+
+// 国家切换事件
+nationBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+        nationBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentNation = btn.dataset.nation;
+        render();
+    });
+});
+
+// 重置按钮
+resetBtn.onclick = ()=>{
+    if(!confirm("确定重置当前科技树？")) return;
+    delete save[getKey()];
+    localStorage.setItem("wt_full_save",JSON.stringify(save));
+    render();
+};
+
+// 初始渲染
+render();
+</script>
+</body>
+</html>
